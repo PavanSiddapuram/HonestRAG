@@ -53,7 +53,13 @@ class HonestRAG:
         # Step 4: Generate grounded answer
         print("🤖 Generating grounded answer...\n")
         context = self.query_engine.format_context_for_llm(retrieval_result)
-        answer = self.llm.generate_answer(question, context, tier, confidence)
+        answer = self.llm.generate_answer(
+            question, 
+            context, 
+            tier, 
+            confidence,
+            chunks=retrieval_result["chunks"]  # Pass chunks for citations
+        )
         
         return answer
 

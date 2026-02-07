@@ -54,7 +54,7 @@ Answer based ONLY on the context above:"""
 
         return f"{system_prompt}\n\n{user_prompt}"
     
-    def generate_answer(self, question: str, context: str, tier: str, confidence: float) -> str:
+    def generate_answer(self, question: str, context: str, tier: str, confidence: float, chunks: list = None) -> str:
         """
         Generate a grounded answer using Ollama.
         
@@ -63,6 +63,7 @@ Answer based ONLY on the context above:"""
             context: Retrieved context
             tier: Confidence tier
             confidence: Confidence score
+            chunks: List of retrieved chunks with metadata (for citations)
             
         Returns:
             Generated answer with citations and disclaimers
@@ -90,22 +91,52 @@ Answer based ONLY on the context above:"""
             result = response.json()
             answer = result.get("response", "").strip()
             
-            # Format with disclaimer if amber tier
-            formatted_answer = self.format_response(answer, tier, confidence)
+            # Format with citations and disclaimer
+            formatted_answer = self.format_response(answer, tier, confidence, chunks)
             
             return formatted_answer
             
         except requests.exceptions.RequestException as e:
             return f"❌ Error generating response: {e}\n\nMake sure Ollama is running: `ollama serve`"
     
-    def format_response(self, answer: str, tier: str, confidence: float) -> str:
+    def format_citations(self, chunks: list) -> str:
         """
-        Format the response with appropriate disclaimers and styling.
+        Format citations with standardized contract.
+        
+        Citation Format: Source File | Section: Name | Chunk: ID
+        Example: path-params.md | Section: Path Parameters | Chunk: 3
+        
+        Args:
+            chunks: List of chunk dictionaries with metadata
+            
+        Returns:
+            Formatted citation string
+        """
+        if not chunks:
+            return ""
+        
+        citations = []
+        for i, chunk in enumerate(chunks[:3], 1):  # Top 3 sources
+            source = chunk.get("metadata", {}).get("source", "Unknown")
+            # Extract section from content (first line if it's a header)
+            content_preview = chunk.get("content", "")[:100]
+            section = "Documentation"  # Default
+            if content_preview.startswith("#"):
+                section = content_preview.split("\n")[0].replace("#", "").strip()
+            
+            citations.append(f"{i}. `{source} | Section: {section} | Chunk: {i}`")
+        
+        return "\n".join(citations)
+    
+    def format_response(self, answer: str, tier: str, confidence: float, chunks: list = None) -> str:
+        """
+        Format the response with appropriate disclaimers, citations, and styling.
         
         Args:
             answer: Raw LLM answer
             tier: Confidence tier
             confidence: Confidence score
+            chunks: Retrieved chunks for citation
             
         Returns:
             Formatted response
@@ -121,14 +152,20 @@ Answer based ONLY on the context above:"""
         
         # Add disclaimer for amber tier
         if tier == "amber":
-            disclaimer = self.confidence_gate.format_disclaimer(tier, confidence)
-            parts.append(disclaimer)
+            parts.append(f"⚠️ **Verification Required** - This answer is based on available documentation but may not be complete. Please verify against the official FastAPI docs.")
+            parts.append("")
         
         # Add answer
         parts.append(answer)
+        parts.append("")
+        
+        # Add citations
+        if chunks:
+            parts.append("**Sources:**")
+            parts.append(self.format_citations(chunks))
+            parts.append("")
         
         # Add footer
-        parts.append("")
         parts.append("---")
         parts.append("*Answer generated from FastAPI documentation*")
         

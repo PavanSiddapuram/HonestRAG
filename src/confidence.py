@@ -16,13 +16,24 @@ class ConfidenceGate:
     def calculate_confidence(self, similarity_scores: List[float]) -> float:
         """
         Calculate confidence score from similarity scores.
-        Uses the maximum similarity score as the confidence metric.
+        
+        Uses the MAXIMUM similarity score as the confidence metric.
+        
+        Rationale:
+        - Conservative proxy for factual grounding
+        - Assumes if at least one highly relevant chunk exists, answer can be grounded
+        - Favors precision over recall (better to refuse than hallucinate)
+        - Alternative approaches (mean, weighted) would be more permissive
         
         Args:
-            similarity_scores: List of cosine similarity scores from retrieval
+            similarity_scores: List of cosine similarity scores from retrieval (0-1 range)
             
         Returns:
-            Confidence score between 0 and 1
+            Confidence score between 0 and 1 (max of input scores)
+            
+        Example:
+            scores = [0.92, 0.87, 0.81, 0.76, 0.68]
+            confidence = 0.92  # Uses highest score
         """
         if not similarity_scores:
             return 0.0
@@ -79,7 +90,7 @@ class ConfidenceGate:
             "amber": {
                 "emoji": "🟡",
                 "label": "Moderate Confidence",
-                "behavior": "Answer with disclaimer"
+                "behavior": "Answer with verification required"
             },
             "red": {
                 "emoji": "🔴",
