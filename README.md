@@ -166,7 +166,44 @@ honest-rag/
 
 ## 🎓 Key Learnings
 
-*(Will be documented after completion)*
+### Technical Insights
+
+1. **Max Similarity as Confidence Proxy**
+   - Using max similarity (vs mean/weighted) favors precision over recall
+   - Conservative approach prevents hallucinations at the cost of some valid answers
+   - Edge case: 0.497 vs 0.502 shows threshold sensitivity
+
+2. **Semantic Search Sensitivity**
+   - Phrasing significantly affects retrieval quality
+   - "use path parameters" (0.497) vs "define path parameters in FastAPI" (0.502)
+   - Adding domain context ("FastAPI") improves semantic matching
+
+3. **Chunking Strategy Impact**
+   - 500-character chunks balance context preservation vs precision
+   - 50-character overlap prevents information loss at boundaries
+   - Smaller chunks = higher precision but potential context loss
+
+4. **Local LLMs are Production-Viable**
+   - Ollama + llama3.2:3b provides acceptable quality for RAG
+   - No API costs, rate limits, or privacy concerns
+   - Trade-off: slower inference vs cloud APIs
+
+### System Design Insights
+
+1. **Refusal as a Feature**
+   - Users prefer "I don't know" over confident wrong answers
+   - AMBER tier provides middle ground for moderate confidence
+   - Helpful refusals (with doc links) maintain UX quality
+
+2. **Separation of Concerns**
+   - Retrieval quality ≠ Generation quality
+   - Confidence gating before LLM prevents correlated failures
+   - LLM self-judging would introduce bias
+
+3. **Evaluation Drives Design**
+   - Golden questions validate behavior, not just accuracy
+   - Testing refusal capability is as important as answer quality
+   - Edge cases reveal threshold tuning needs
 
 ## 🔮 Future Enhancements
 
